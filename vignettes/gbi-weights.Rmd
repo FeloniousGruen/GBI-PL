@@ -1,0 +1,184 @@
+---
+title: "Borrowing weights in gbi"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Borrowing weights in gbi}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6.5, fig.height = 3.8)
+library(gbi)
+library(survival)
+```
+
+## What the weights do
+
+Each observational source $k$ gets a weight $\eta_k\in[0,1]$ that scales its
+loss in the fused estimate: $\eta_k=0$ ignores the source and $\eta_k=1$ pools
+it with the trial. The weights are chosen from the **trial** data alone, by
+estimating how well the fused estimate would predict the trial.
+
+```{r sim}
+sim <- function(n, bias = 0, scale = 1) {
+  X <- rnorm(n, 1); U <- rnorm(n)
+  A <- rbinom(n, 1, if (bias == 0) 0.5 else plogis(X - 1 + bias * U))
+  lp <- -0.6 * A + 0.2 * A * X + 0.4 * X + bias * U
+  T <- (-log(runif(n)) / (0.15 * scale * exp(lp)))^(1 / 1.3)
+  C <- pmin(rexp(n, 0.05), 6)
+  data.frame(time = pmin(T, C), status = as.integer(T <= C), A = A, X = X)
+}
+```
+
+The log hazard ratio of treatment is $-0.6+0.2x$. `bias` is the strength of an
+unmeasured confounder $U$ in the observational data; `scale` multiplies a
+source's baseline hazard, changing the baseline but **not** the treatment
+effect.
+
+## Weights respond to confounding
+
+Fit the same trial against sources with increasing `bias`.
+
+```{r sweep}
+set.seed(1)
+trial <- sim(300)
+biases <- c(0, 0.5, 1, 2)
+eta <- t(sapply(biases, function(b)
+  gbi(gbi_cox(Surv(time, status) ~ A * X), trial, list(sim(1000, b)), treat = "A")$eta[1, ]))
+data.frame(confounding = biases, round(eta, 2))
+```
+
+`fit$eta` has one row per source and one column per *trace multiplier*, the
+$\lambda$ in the surrogate $f(\eta) = g'S^{-1}AS^{-1}g + \lambda\,\mathrm{tr}(AS^{-1})$
+that the Taylor method optimises: the first term is the squared bias a source
+adds, the second the variance it removes. `t2` ($\lambda=2$, leave-one-out) is
+the default everywhere; `t1` ($\lambda=1$) is more conservative and is
+available with `trace = "t1"`.
+
+## Several sources, one weight each
+
+With `K` sources you get `K` weights, found jointly.
+
+```{r multi}
+set.seed(2)
+trial <- sim(300)
+sources <- list(clean = sim(1000, 0), mild = sim(1000, 0.5), strong = sim(1000, 2))
+fit <- gbi(gbi_cox(Surv(time, status) ~ A * X), trial, sources, treat = "A")
+round(fit$eta, 2)
+```
+
+To treat all sources as one population, `pooled = TRUE` stacks them and gives a
+single weight:
+
+```{r pooled}
+round(gbi(gbi_cox(Surv(time, status) ~ A * X), trial, sources, treat = "A", pooled = TRUE)$eta, 2)
+```
+
+Pool when the sources are exchangeable (sites of one registry). Use per-source
+weights when quality differs, since pooling averages a bad source's bias into
+the good one.
+
+## What the weights are scored on
+
+By default the score covers the **whole parameter vector**: a source is
+borrowed from to the extent that it agrees with the trial on everything in the
+model. For a parametric model that includes the baseline parameters (intercept
+and shape).
+
+`target` is an option of the Taylor method that scores only some parameters.
+`target = "cate"` uses the treatment-effect terms (`A` and `A:X`), so a
+difference in baseline hazard is not penalised; you can also name parameters,
+e.g. `target = c("A", "A:X")`. Take a source with the right effect but a
+baseline hazard four times higher:
+
+```{r target}
+set.seed(5)
+trial <- sim(300); shifted <- list(shifted = sim(1000, 0, scale = 4))
+spec <- gbi_weibull(Surv(time, status) ~ A * X)
+rbind(`default (all parameters)` = gbi(spec, trial, shifted, treat = "A")$eta[1, ],
+      `target = "cate"`          = gbi(spec, trial, shifted, treat = "A", target = "cate")$eta[1, ])
+```
+
+With a `target` the score uses the trial's *marginal* information on those
+parameters, so the others are integrated out. The Cox model has no baseline in
+its parameters, so it is not affected by this particular difference.
+
+## Fusing only part of the coefficients
+
+`target` changes what the weights are scored on, whereas `fuse` changes what is
+fused. The default fuses every coefficient. `fuse = "treatment"` (or named
+coefficients) first profiles each source down to that block, so the other trial
+coefficients receive no source information. With `fuse` set, the weights are
+scored on the fused block unless you give a `target`.
+
+```{r fuse}
+mild <- list(mild = sim(1000, 0.5))
+cox <- gbi_cox(Surv(time, status) ~ A * X)
+rbind(all       = gbi(cox, trial, mild, treat = "A")$eta[1, ],
+      treatment = gbi(cox, trial, mild, treat = "A", fuse = "treatment")$eta[1, ],
+      named     = gbi(cox, trial, mild, treat = "A", fuse = c("A", "A:X"))$eta[1, ])
+```
+
+## Taylor, ELPD proxy and cross-validation
+
+All three methods search from zero borrowing.
+
+- `method = "taylor"` (default) minimises a quadratic surrogate of the trial's
+  predictive score from the estimates and information matrices alone, so it is
+  nearly instant.
+- `method = "elpd"` is an ELPD *proxy*: WAIC of the trial's per-subject loss
+  over a grid of weights. It is in-sample, so it is a proxy for out-of-sample
+  accuracy.
+- `method = "cv"` is the gold standard: refit the trial without each fold,
+  fuse with the unchanged source summaries and score on the held-out trial
+  patients.
+
+```{r methods}
+set.seed(4)
+trial <- sim(300); one <- list(mild = sim(1000, 0.5))
+system.time(ft <- gbi(cox, trial, one, treat = "A"))
+system.time(fe <- gbi(cox, trial, one, treat = "A", method = "elpd"))
+system.time(fc <- gbi(cox, trial, one, treat = "A", method = "cv", folds = 5))
+rbind(taylor = ft$eta[1, ], elpd = fe$eta[1, ], cv = fc$eta[1, ])
+```
+
+### Cross-validation options
+
+`folds` is the number of folds, or a vector of fold labels. `type = "if"`
+replaces the refits by influence-function (`dfbeta`) leave-one-out: the
+leave-one-out fused estimate is the full-data one minus a linear correction for
+each patient, so nothing is refitted.
+
+```{r cv-if}
+system.time(fi <- gbi(cox, trial, one, treat = "A", method = "cv", type = "if"))
+fi$eta
+```
+
+### Choosing the loss
+
+The held-out score is the trial's own loss (log-likelihood or partial
+likelihood contribution) unless you pass `loss`: a function of the fused
+parameters, the held-out data and the trial model that returns one value per
+held-out row (lower is better). `gbi_brier(time)` is a ready-made
+inverse-censoring-weighted Brier loss at a fixed time.
+
+```{r cv-loss}
+gbi(cox, trial, one, treat = "A", method = "cv", folds = 5, loss = gbi_brier(3))$eta
+
+my_loss <- function(Theta, data, model) (Theta[, "A"] + 0.5)^2
+gbi(cox, trial, one, treat = "A", method = "cv", folds = 5, loss = my_loss)$eta
+```
+
+For `method = "taylor"` the analogue is `metric`, the matrix (or a function of
+the trial model returning it) of the quadratic form that scores the fused
+estimate; the default is the trial information, and it overrides `target`.
+
+```{r metric}
+H <- diag(c(1, 0, 0))      # score only the first coefficient (A)
+names(ft$fit_exp$par)
+gbi(cox, trial, one, treat = "A", metric = H)$eta
+```
+
+Use Taylor by default, ELPD to see how sensitive the choice is, and CV as a
+reference check or for a different loss.

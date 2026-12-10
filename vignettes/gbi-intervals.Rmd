@@ -1,0 +1,158 @@
+---
+title: "Intervals for gbi estimates: posterior and bootstrap"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Intervals for gbi estimates: posterior and bootstrap}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6.5, fig.height = 3.8)
+library(gbi)
+library(survival)
+```
+
+## Two kinds of interval
+
+`gbi_coef()`, `gbi_cate()` and `gbi_ate()` return one of two kinds of interval.
+
+- **Posterior** (the default for a plain fit): a normal interval for the fused
+  coefficients *given the selected weights*, and for survival-scale effects
+  given the trial's baseline hazard. It is instant.
+- **Bootstrap** (`bootstrap_CI = TRUE`): resample every data set within
+  treatment arm, refit, **reselect the weights**, **re-estimate the baseline
+  hazard** and recompute the effect. It costs about `B` fits.
+
+The weights and the baseline are estimated from the data, but the posterior
+treats them as fixed. The two can be close when a source is clearly clean or
+clearly useless, since the weight is then stable. They differ most when a
+source is only moderately informative and the weight varies from trial to trial.
+
+```{r sim}
+sim <- function(n, bias = 0) {
+  X <- rnorm(n, 1); U <- rnorm(n)
+  A <- rbinom(n, 1, if (bias == 0) 0.5 else plogis(X - 1 + bias * U))
+  lp <- -0.6 * A + 0.2 * A * X + 0.4 * X + bias * U
+  T <- (-log(runif(n)) / (0.15 * exp(lp)))^(1 / 1.3)
+  C <- pmin(rexp(n, 0.05), 6)
+  data.frame(time = pmin(T, C), status = as.integer(T <= C), A = A, X = X)
+}
+set.seed(11)
+trial <- sim(300); obs <- list(src = sim(1000, 0.5))   # moderately confounded
+nd <- data.frame(X = c(0, 1, 2))
+```
+
+## Switching the bootstrap on
+
+It is an argument of the fitting call, off by default.
+
+```{r fit}
+system.time(
+  fit <- gbi(gbi_cox(Surv(time, status) ~ A * X), trial, obs, treat = "A",
+             bootstrap_CI = TRUE, B = 100, boot_seed = 1)
+)
+fit
+```
+
+Once replicates are stored, the effect functions use them. Choose the kind with
+`ci`:
+
+```{r compare}
+post <- gbi_cate(fit, nd, "survival", time = 4, ci = "posterior")
+boot <- gbi_cate(fit, nd, "survival", time = 4)        # ci = "auto" -> bootstrap
+data.frame(X = nd$X, estimate = boot$estimate,
+           post_width = post$upper - post$lower,
+           boot_width = boot$upper - boot$lower)
+```
+
+The point estimate is the same; the bootstrap `se` is the standard deviation of
+the replicates. Percentile endpoints generally need more replicates (100 here to
+build quickly). With fewer, `interval = "normal"` (estimate $\pm$ 1.96
+bootstrap standard errors) can be steadier:
+
+```{r normal}
+gbi_cate(fit, nd, "survival", time = 4, interval = "normal")
+```
+
+Hazard ratios and coefficients work the same way:
+
+```{r coef}
+gbi_coef(fit, exponentiate = TRUE)
+gbi_coef(fit, exponentiate = TRUE, ci = "posterior")
+```
+
+## Bootstrapping a fit afterwards
+
+A fit made without the bootstrap can be bootstrapped later. `gbi_bootstrap()`
+returns the replicates; assigning them to `fit$boot` makes the effect functions
+use them.
+
+```{r later, eval = FALSE}
+fit0 <- gbi(gbi_cox(Surv(time, status) ~ A * X), trial, obs, treat = "A")
+fit0$boot <- gbi_bootstrap(fit0, B = 500, seed = 1)
+```
+
+## What is stored
+
+`fit$boot$draws` is a `B x p x traces` array of the fused coefficients across
+replicates (traces `t1` and `t2`, default `t2`), `fit$boot$eta` the weights, and
+`fit$boot$models` the refitted trial model of each replicate, which is what lets
+every replicate carry its own baseline hazard. Any function of the coefficients
+can be summarised from the draws:
+
+```{r draws}
+dr <- fit$boot$draws[, c("A", "A:X"), "t2"]
+head(round(dr, 2), 3)
+hist(exp(dr[, "A"] + 1 * dr[, "A:X"]), breaks = 25, main = "",
+     xlab = "bootstrap hazard ratio at X = 1")
+abline(v = exp(-0.6 + 0.2), lty = 2)
+```
+
+The spread includes the weight changing between replicates, which the posterior
+interval, with its fixed weight, cannot see.
+
+```{r eta-draws}
+hist(fit$boot$eta[, "src", "t2"], breaks = 20, main = "",
+     xlab = expression(paste("bootstrap weight ", eta)))
+```
+
+## Covariance of the fused estimate
+
+The posterior interval depends on the covariance of the fused coefficients.
+`cov = "sandwich"` (default) is the sampling variance of the fused estimator,
+$S^{-1}(\hat I_e + \sum_k \eta_k^2 \hat I_k)S^{-1}$ with
+$S = \hat I_e + \sum_k \eta_k \hat I_k$. `cov = "curvature"` is the wider
+generalised-posterior covariance $S^{-1}$. Neither accounts for estimating
+$\eta$, which the bootstrap does.
+
+```{r cov}
+cox <- gbi_cox(Surv(time, status) ~ A * X)
+fit_s <- gbi(cox, trial, obs, treat = "A")
+fit_c <- gbi(cox, trial, obs, treat = "A", cov = "curvature")
+rbind(sandwich = gbi_coef(fit_s)$se, curvature = gbi_coef(fit_c)$se)
+```
+
+## Robust information
+
+The default `robust = TRUE` uses each source's sandwich covariance as its
+information, which calibrates the Cox and Fine--Gray partial-likelihood losses
+(they are not likelihoods). `robust = FALSE` uses the model-based information
+and is appropriate for a correctly specified parametric likelihood.
+
+## What the ATE is averaged over
+
+`gbi_ate()` averages the effect over the covariates of a data frame, by default
+the trial's, held fixed in every replicate. Pass another population's covariates
+as `data`:
+
+```{r ate}
+gbi_ate(fit, "rmst", time = 4)
+gbi_ate(fit, "rmst", time = 4, data = data.frame(X = c(1.5, 2, 2.5)))
+```
+
+## Note on interval choice
+
+Posterior intervals are useful for exploration, but bootstrap intervals more
+fully account for the uncertainty of the method. A bootstrap interval much
+wider than the posterior one suggests unstable weights.

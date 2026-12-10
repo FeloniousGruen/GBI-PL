@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Intervals for gbi estimates: posterior and bootstrap</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Intervals for gbi estimates: posterior and
+bootstrap</h1>
+
+
+
+<div id="two-kinds-of-interval" class="section level2">
+<h2>Two kinds of interval</h2>
+<p><code>gbi_coef()</code>, <code>gbi_cate()</code> and
+<code>gbi_ate()</code> return one of two kinds of interval.</p>
+<ul>
+<li><strong>Posterior</strong> (the default for a plain fit): a normal
+interval for the fused coefficients <em>given the selected weights</em>,
+and for survival-scale effects given the trial’s baseline hazard. It is
+instant.</li>
+<li><strong>Bootstrap</strong> (<code>bootstrap_CI = TRUE</code>):
+resample every data set within treatment arm, refit, <strong>reselect
+the weights</strong>, <strong>re-estimate the baseline hazard</strong>
+and recompute the effect. It costs about <code>B</code> fits.</li>
+</ul>
+<p>The weights and the baseline are estimated from the data, but the
+posterior treats them as fixed. The two can be close when a source is
+clearly clean or clearly useless, since the weight is then stable. They
+differ most when a source is only moderately informative and the weight
+varies from trial to trial.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>sim <span class="ot">&lt;-</span> <span class="cf">function</span>(n, <span class="at">bias =</span> <span class="dv">0</span>) {</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n, <span class="dv">1</span>); U <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>  A <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="cf">if</span> (bias <span class="sc">==</span> <span class="dv">0</span>) <span class="fl">0.5</span> <span class="cf">else</span> <span class="fu">plogis</span>(X <span class="sc">-</span> <span class="dv">1</span> <span class="sc">+</span> bias <span class="sc">*</span> U))</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>  lp <span class="ot">&lt;-</span> <span class="sc">-</span><span class="fl">0.6</span> <span class="sc">*</span> A <span class="sc">+</span> <span class="fl">0.2</span> <span class="sc">*</span> A <span class="sc">*</span> X <span class="sc">+</span> <span class="fl">0.4</span> <span class="sc">*</span> X <span class="sc">+</span> bias <span class="sc">*</span> U</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>  T <span class="ot">&lt;-</span> (<span class="sc">-</span><span class="fu">log</span>(<span class="fu">runif</span>(n)) <span class="sc">/</span> (<span class="fl">0.15</span> <span class="sc">*</span> <span class="fu">exp</span>(lp)))<span class="sc">^</span>(<span class="dv">1</span> <span class="sc">/</span> <span class="fl">1.3</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>  C <span class="ot">&lt;-</span> <span class="fu">pmin</span>(<span class="fu">rexp</span>(n, <span class="fl">0.05</span>), <span class="dv">6</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">time =</span> <span class="fu">pmin</span>(T, C), <span class="at">status =</span> <span class="fu">as.integer</span>(T <span class="sc">&lt;=</span> C), <span class="at">A =</span> A, <span class="at">X =</span> X)</span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>}</span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">11</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>trial <span class="ot">&lt;-</span> <span class="fu">sim</span>(<span class="dv">300</span>); obs <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">src =</span> <span class="fu">sim</span>(<span class="dv">1000</span>, <span class="fl">0.5</span>))   <span class="co"># moderately confounded</span></span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>nd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">X =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>))</span></code></pre></div>
+</div>
+<div id="switching-the-bootstrap-on" class="section level2">
+<h2>Switching the bootstrap on</h2>
+<p>It is an argument of the fitting call, off by default.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">system.time</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">gbi</span>(<span class="fu">gbi_cox</span>(<span class="fu">Surv</span>(time, status) <span class="sc">~</span> A <span class="sc">*</span> X), trial, obs, <span class="at">treat =</span> <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>             <span class="at">bootstrap_CI =</span> <span class="cn">TRUE</span>, <span class="at">B =</span> <span class="dv">100</span>, <span class="at">boot_seed =</span> <span class="dv">1</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>)</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt;    user  system elapsed </span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt;   2.343   3.002   1.942</span></span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>fit</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt; gbi fit (Cox PH: Surv(time, status) ~ A * X)</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt; 1 observational source(s); weights chosen by taylor; scored on all parameters; robust information</span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; Covariance of the fused estimate: sandwich (sampling variance)</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt; Borrowing weights eta (t2 is the default; t1 is more conservative):</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt;        t1    t2</span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; src 0.295 0.855</span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; Bootstrap stored (B = 100, 0 failed)</span></span></code></pre></div>
+<p>Once replicates are stored, the effect functions use them. Choose the
+kind with <code>ci</code>:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>post <span class="ot">&lt;-</span> <span class="fu">gbi_cate</span>(fit, nd, <span class="st">&quot;survival&quot;</span>, <span class="at">time =</span> <span class="dv">4</span>, <span class="at">ci =</span> <span class="st">&quot;posterior&quot;</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>boot <span class="ot">&lt;-</span> <span class="fu">gbi_cate</span>(fit, nd, <span class="st">&quot;survival&quot;</span>, <span class="at">time =</span> <span class="dv">4</span>)        <span class="co"># ci = &quot;auto&quot; -&gt; bootstrap</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">X =</span> nd<span class="sc">$</span>X, <span class="at">estimate =</span> boot<span class="sc">$</span>estimate,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>           <span class="at">post_width =</span> post<span class="sc">$</span>upper <span class="sc">-</span> post<span class="sc">$</span>lower,</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>           <span class="at">boot_width =</span> boot<span class="sc">$</span>upper <span class="sc">-</span> boot<span class="sc">$</span>lower)</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co">#&gt;   X   estimate post_width boot_width</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt; 1 0 0.02835657 0.14091255  0.2291330</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; 2 1 0.03387277 0.09623235  0.1372942</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; 3 2 0.03163479 0.10353011  0.1456626</span></span></code></pre></div>
+<p>The point estimate is the same; the bootstrap <code>se</code> is the
+standard deviation of the replicates. Percentile endpoints generally
+need more replicates (100 here to build quickly). With fewer,
+<code>interval = &quot;normal&quot;</code> (estimate <span class="math inline">\(\pm\)</span> 1.96 bootstrap standard errors) can
+be steadier:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">gbi_cate</span>(fit, nd, <span class="st">&quot;survival&quot;</span>, <span class="at">time =</span> <span class="dv">4</span>, <span class="at">interval =</span> <span class="st">&quot;normal&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="co">#&gt;   X time   estimate         se       lower     upper</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; 1 0    4 0.02835657 0.06181530 -0.09279920 0.1495123</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt; 2 1    4 0.03387277 0.03878630 -0.04214699 0.1098925</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt; 3 2    4 0.03163479 0.03807091 -0.04298282 0.1062524</span></span></code></pre></div>
+<p>Hazard ratios and coefficients work the same way:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">gbi_coef</span>(fit, <span class="at">exponentiate =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="co">#&gt;   term  estimate     lower    upper</span></span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; 1    A 0.9237042 0.5694171 1.084060</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; 2  A:X 0.9857949 0.8581605 1.326475</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="fu">gbi_coef</span>(fit, <span class="at">exponentiate =</span> <span class="cn">TRUE</span>, <span class="at">ci =</span> <span class="st">&quot;posterior&quot;</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt;   term  estimate     lower    upper</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; 1    A 0.9237042 0.7573844 1.126548</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; 2  A:X 0.9857949 0.8595912 1.130528</span></span></code></pre></div>
+</div>
+<div id="bootstrapping-a-fit-afterwards" class="section level2">
+<h2>Bootstrapping a fit afterwards</h2>
+<p>A fit made without the bootstrap can be bootstrapped later.
+<code>gbi_bootstrap()</code> returns the replicates; assigning them to
+<code>fit$boot</code> makes the effect functions use them.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>fit0 <span class="ot">&lt;-</span> <span class="fu">gbi</span>(<span class="fu">gbi_cox</span>(<span class="fu">Surv</span>(time, status) <span class="sc">~</span> A <span class="sc">*</span> X), trial, obs, <span class="at">treat =</span> <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>fit0<span class="sc">$</span>boot <span class="ot">&lt;-</span> <span class="fu">gbi_bootstrap</span>(fit0, <span class="at">B =</span> <span class="dv">500</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span></code></pre></div>
+</div>
+<div id="what-is-stored" class="section level2">
+<h2>What is stored</h2>
+<p><code>fit$boot$draws</code> is a <code>B x p x traces</code> array of
+the fused coefficients across replicates (traces <code>t1</code> and
+<code>t2</code>, default <code>t2</code>), <code>fit$boot$eta</code> the
+weights, and <code>fit$boot$models</code> the refitted trial model of
+each replicate, which is what lets every replicate carry its own
+baseline hazard. Any function of the coefficients can be summarised from
+the draws:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>dr <span class="ot">&lt;-</span> fit<span class="sc">$</span>boot<span class="sc">$</span>draws[, <span class="fu">c</span>(<span class="st">&quot;A&quot;</span>, <span class="st">&quot;A:X&quot;</span>), <span class="st">&quot;t2&quot;</span>]</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="fu">head</span>(<span class="fu">round</span>(dr, <span class="dv">2</span>), <span class="dv">3</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co">#&gt;          A   A:X</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="co">#&gt; [1,] -0.05 -0.10</span></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="co">#&gt; [2,] -0.19  0.11</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt; [3,] -0.13  0.00</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="fu">hist</span>(<span class="fu">exp</span>(dr[, <span class="st">&quot;A&quot;</span>] <span class="sc">+</span> <span class="dv">1</span> <span class="sc">*</span> dr[, <span class="st">&quot;A:X&quot;</span>]), <span class="at">breaks =</span> <span class="dv">25</span>, <span class="at">main =</span> <span class="st">&quot;&quot;</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">&quot;bootstrap hazard ratio at X = 1&quot;</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="fl">0.6</span> <span class="sc">+</span> <span class="fl">0.2</span>), <span class="at">lty =</span> <span class="dv">2</span>)</span></code></pre></div>
+<p><img role="img" src="data:image/png;base64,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" /><!-- --></p>
+<p>The spread includes the weight changing between replicates, which the
+posterior interval, with its fixed weight, cannot see.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">hist</span>(fit<span class="sc">$</span>boot<span class="sc">$</span>eta[, <span class="st">&quot;src&quot;</span>, <span class="st">&quot;t2&quot;</span>], <span class="at">breaks =</span> <span class="dv">20</span>, <span class="at">main =</span> <span class="st">&quot;&quot;</span>,</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="fu">expression</span>(<span class="fu">paste</span>(<span class="st">&quot;bootstrap weight &quot;</span>, eta)))</span></code></pre></div>
+<p><img role="img" src="data:image/png;base64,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" /><!-- --></p>
+</div>
+<div id="covariance-of-the-fused-estimate" class="section level2">
+<h2>Covariance of the fused estimate</h2>
+<p>The posterior interval depends on the covariance of the fused
+coefficients. <code>cov = &quot;sandwich&quot;</code> (default) is the sampling
+variance of the fused estimator, <span class="math inline">\(S^{-1}(\hat
+I_e + \sum_k \eta_k^2 \hat I_k)S^{-1}\)</span> with <span class="math inline">\(S = \hat I_e + \sum_k \eta_k \hat I_k\)</span>.
+<code>cov = &quot;curvature&quot;</code> is the wider generalised-posterior
+covariance <span class="math inline">\(S^{-1}\)</span>. Neither accounts
+for estimating <span class="math inline">\(\eta\)</span>, which the
+bootstrap does.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>cox <span class="ot">&lt;-</span> <span class="fu">gbi_cox</span>(<span class="fu">Surv</span>(time, status) <span class="sc">~</span> A <span class="sc">*</span> X)</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>fit_s <span class="ot">&lt;-</span> <span class="fu">gbi</span>(cox, trial, obs, <span class="at">treat =</span> <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>fit_c <span class="ot">&lt;-</span> <span class="fu">gbi</span>(cox, trial, obs, <span class="at">treat =</span> <span class="st">&quot;A&quot;</span>, <span class="at">cov =</span> <span class="st">&quot;curvature&quot;</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">sandwich =</span> <span class="fu">gbi_coef</span>(fit_s)<span class="sc">$</span>se, <span class="at">curvature =</span> <span class="fu">gbi_coef</span>(fit_c)<span class="sc">$</span>se)</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co">#&gt;                [,1]       [,2]</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="co">#&gt; sandwich  0.1012881 0.06989489</span></span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="co">#&gt; curvature 0.1068575 0.07382423</span></span></code></pre></div>
+</div>
+<div id="robust-information" class="section level2">
+<h2>Robust information</h2>
+<p>The default <code>robust = TRUE</code> uses each source’s sandwich
+covariance as its information, which calibrates the Cox and Fine–Gray
+partial-likelihood losses (they are not likelihoods).
+<code>robust = FALSE</code> uses the model-based information and is
+appropriate for a correctly specified parametric likelihood.</p>
+</div>
+<div id="what-the-ate-is-averaged-over" class="section level2">
+<h2>What the ATE is averaged over</h2>
+<p><code>gbi_ate()</code> averages the effect over the covariates of a
+data frame, by default the trial’s, held fixed in every replicate. Pass
+another population’s covariates as <code>data</code>:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">gbi_ate</span>(fit, <span class="st">&quot;rmst&quot;</span>, <span class="at">time =</span> <span class="dv">4</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="co">#&gt;   time   estimate         se       lower     upper</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; 1    4 0.09095484 0.09984807 -0.02707032 0.3217592</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="fu">gbi_ate</span>(fit, <span class="st">&quot;rmst&quot;</span>, <span class="at">time =</span> <span class="dv">4</span>, <span class="at">data =</span> <span class="fu">data.frame</span>(<span class="at">X =</span> <span class="fu">c</span>(<span class="fl">1.5</span>, <span class="dv">2</span>, <span class="fl">2.5</span>)))</span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt;   time  estimate        se      lower     upper</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; 1    4 0.1166166 0.1424742 -0.1475811 0.4040611</span></span></code></pre></div>
+</div>
+<div id="note-on-interval-choice" class="section level2">
+<h2>Note on interval choice</h2>
+<p>Posterior intervals are useful for exploration, but bootstrap
+intervals more fully account for the uncertainty of the method. A
+bootstrap interval much wider than the posterior one suggests unstable
+weights.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

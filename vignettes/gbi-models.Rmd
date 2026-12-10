@@ -1,0 +1,233 @@
+---
+title: "Survival models in gbi: Fine-Gray, cause-specific hazards, Weibull and AFT"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Survival models in gbi: Fine-Gray, cause-specific hazards, Weibull and AFT}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6.5, fig.height = 3.8)
+library(gbi)
+library(survival)
+```
+
+## The catalogue
+
+Every model is a specification built from a formula and passed to `gbi()`; the
+rest of the workflow (`gbi_coef()`, `gbi_cate()`, `gbi_ate()`, the bootstrap)
+is the same.
+
+| specification | outcome | loss | parameters borrowed | estimands |
+|---|---|---|---|---|
+| `gbi_cox()` | right-censored, delayed entry | Cox partial likelihood (Breslow ties) | log hazard ratios | ratio, survival, rmst |
+| `gbi_finegray(cause=)` | competing risks | Fine--Gray weighted partial likelihood | log subdistribution hazard ratios | ratio, cif |
+| `gbi_csh(causes=, primary=)` | competing risks | one Cox partial likelihood per cause | log cause-specific hazard ratios, all causes | ratio, cif |
+| `gbi_weibull()`, `gbi_exponential()` | right-censored | log-likelihood | log hazard ratios, intercept, (log shape) | ratio, survival, rmst |
+| `gbi_aft(dist=)` | right-censored | log-likelihood | log time ratios, intercept, log scale | ratio (time ratio), survival, rmst |
+
+Limitations: no strata or clusters in the formula; the parametric models and
+Fine--Gray do not support delayed entry; the Fine--Gray censoring weights are
+treated as fixed, so the sandwich does not include their estimation
+uncertainty.
+
+## Competing risks
+
+Event codes follow the usual convention: a factor whose first level means
+censored, or a numeric or character code with `0` meaning censored. Below there
+are two causes of failure; treatment lowers the hazard of cause 1 and slightly
+raises that of cause 2.
+
+```{r cr-sim}
+set.seed(2)
+sim_cr <- function(n, bias = 0) {
+  X <- rnorm(n, 1); U <- rnorm(n)
+  A <- rbinom(n, 1, if (bias == 0) 0.5 else plogis(X - 1 + bias * U))
+  h1 <- 0.10 * exp(-0.6 * A + 0.3 * X + bias * U); h2 <- 0.06 * exp(0.3 * A)
+  T <- rexp(n, h1 + h2); ev <- ifelse(runif(n) < h1 / (h1 + h2), 1L, 2L)
+  C <- pmin(rexp(n, 0.04), 8)
+  data.frame(time = pmin(T, C), event = ifelse(T <= C, ev, 0L), A = A, X = X)
+}
+trial <- sim_cr(400)
+sources <- list(clean = sim_cr(1000), confounded = sim_cr(1000, 1.5))
+table(trial$event)
+```
+
+### Fine--Gray
+
+The Fine--Gray model describes the subdistribution hazard of one cause, so its
+treatment effect is directly an effect on the cumulative incidence of that
+cause.
+
+```{r fg}
+fg <- gbi(gbi_finegray(Surv(time, event) ~ A * X, cause = "1"), trial, sources, treat = "A")
+fg
+gbi_coef(fg, exponentiate = TRUE)
+nd <- data.frame(X = c(0, 1, 2))
+gbi_cate(fg, nd, "cif", time = c(3, 6))
+```
+
+### Cause-specific hazards
+
+`gbi_csh()` fits one Cox model per cause, jointly. The coefficients are named
+`cause:term`, the robust covariance keeps the correlation between causes, and
+the fusion weight is shared by all causes because it belongs to the data
+source. The cumulative incidence of the `primary` cause combines the hazards
+of all causes, so that the cumulative incidences and the survival function add
+up to one.
+
+```{r csh}
+csh <- gbi(gbi_csh(Surv(time, event) ~ A * X, primary = "1"), trial, sources, treat = "A")
+gbi_coef(csh, exponentiate = TRUE)
+gbi_cate(csh, nd, "cif", time = 6)
+gbi_ate(csh, "cif", time = 6)
+```
+
+The hazard ratio from `gbi_cate()` is for the `primary` cause. Use the
+`terms` argument of `gbi_coef()` to pick the other cause's coefficients, e.g.
+`terms = c("2:A", "2:A:X")`.
+
+## Parametric models
+
+The parametric models are likelihood-based, so the weights act on the shape
+and scale parameters as well as on the treatment effect.
+
+```{r param-sim}
+set.seed(3)
+sim <- function(n, bias = 0, scale = 0.15) {
+  X <- rnorm(n, 1); U <- rnorm(n)
+  A <- rbinom(n, 1, if (bias == 0) 0.5 else plogis(X - 1 + bias * U))
+  lp <- -0.6 * A + 0.2 * A * X + 0.4 * X + bias * U
+  T <- (-log(runif(n)) / (scale * exp(lp)))^(1 / 1.3)
+  C <- pmin(rexp(n, 0.05), 6)
+  data.frame(time = pmin(T, C), status = as.integer(T <= C), A = A, X = X)
+}
+trial <- sim(300)
+sources <- list(clean = sim(1000), mild = sim(1000, 0.5))
+```
+
+The Weibull model has the same hazard-ratio interpretation as the Cox model;
+the AFT models (`"lognormal"`, `"loglogistic"`, `"weibull"`) report time
+ratios, and `gbi_cate(estimand = "ratio")` returns `exp(coefficient)`, a ratio
+of survival times.
+
+```{r param}
+wb <- gbi(gbi_weibull(Surv(time, status) ~ A * X), trial, sources, treat = "A")
+wb$eta
+gbi_coef(wb, exponentiate = TRUE)
+aft <- gbi(gbi_aft(Surv(time, status) ~ A * X, dist = "loglogistic"), trial, sources, treat = "A")
+gbi_cate(aft, nd, "rmst", time = 5)
+```
+
+### Different baselines: `target = "cate"`
+
+The Cox partial likelihood eliminates the baseline hazard, so sources may have
+different baselines. In a parametric model the baseline is part of the
+parameter vector, so by default a source whose baseline differs from the
+trial's is down-weighted even if its treatment effect is right. Restricting
+the judgement to the treatment-effect terms avoids that. Here is a clean
+source whose baseline hazard is four times higher:
+
+```{r baseline}
+shifted <- list(shifted = sim(1000, scale = 0.6))
+gbi(gbi_weibull(Surv(time, status) ~ A * X), trial, shifted, treat = "A")$eta
+gbi(gbi_weibull(Surv(time, status) ~ A * X), trial, shifted, treat = "A", target = "cate")$eta
+gbi(gbi_cox(Surv(time, status) ~ A * X), trial, shifted, treat = "A")$eta
+```
+
+With `target = "cate"` the shifted source is judged only on its treatment
+effect. Note that the fused baseline in the parametric model is still pulled
+towards the weighted sources; if the baselines really differ, prefer the Cox
+model, whose survival-scale effects use the trial's own baseline.
+
+## Modelling the sources differently from the trial
+
+By default the trial and every source use the same model. `obs_model` lets the
+sources use another one, for instance a Cox trial (no assumption about the
+baseline hazard) together with large parametric sources, or sources that were
+analysed as AFT models. The fusion adds information matrices for a *shared
+parameter*, so a source is first brought into the trial model's
+parameterisation, and only the parameters both models have are borrowed. The
+source's other parameters (intercept, shape) are profiled out, and the
+trial's other parameters get no information from that source.
+
+| trial | source | what is shared |
+|---|---|---|
+| Cox, Weibull, exponential | Cox, Weibull, exponential | the common coefficients (log hazard ratios) |
+| Cox, Weibull | Weibull AFT | the coefficients, after converting log time ratios to log hazard ratios |
+| Weibull AFT | Weibull | the coefficients, after converting log hazard ratios to log time ratios |
+
+Studies that target different quantities cannot be merged, and `gbi()` stops
+with an error: Fine--Gray with cause-specific, Cox with a log-normal AFT, a
+different event type, or a formula with different covariates. The last one
+matters because hazard ratios are not collapsible: a treatment coefficient
+from a model that adjusts for extra variables is not the same quantity as one
+from a model that does not. Only baseline parameters (intercept, shape) may
+differ between the models.
+
+Scale is not an issue for the loss: it is the information on the shared
+parameter that is combined, not the loss values. The Cox partial likelihood
+and the parametric likelihoods give comparable information for the common
+log hazard ratios when both models hold, and `robust = TRUE` (the default)
+guards against the case where they do not.
+
+```{r mix}
+trial <- sim(300)
+sources <- list(weibull = sim(1000), aft = sim(1000, 0.5))
+mixed <- gbi(gbi_cox(Surv(time, status) ~ A * X), trial, sources, treat = "A",
+             obs_model = list(gbi_weibull(Surv(time, status) ~ A * X),
+                              gbi_aft(Surv(time, status) ~ A * X, dist = "weibull")))
+mixed
+gbi_coef(mixed, exponentiate = TRUE)
+gbi_cate(mixed, nd, "survival", time = 4)
+```
+
+The effects are in the trial model's terms: here the Cox hazard ratios, and
+survival differences that use the trial's Cox baseline hazard. The
+bootstrap, `target`, `method` and `trace` work as before.
+
+## Intervals and weights
+
+Everything about intervals, `trace` and `method` is as in the intervals and
+weights vignettes: `bootstrap_CI = TRUE` bootstraps the complete procedure, including
+the baseline hazard of each model, and the effect functions use it
+automatically.
+
+```{r boot}
+fit <- gbi(gbi_finegray(Surv(time, event) ~ A * X), sim_cr(300), list(sim_cr(800)),
+           treat = "A", bootstrap_CI = TRUE, B = 30, boot_seed = 1)
+gbi_cate(fit, nd, "cif", time = 4)
+```
+
+(`B = 30` only to keep the vignette quick.)
+
+## Fusing part of the coefficient vector
+
+`fuse` works with every model and with `obs_model`: the default fuses all
+coefficients (for the parametric models this includes the intercept and
+shape, or `log_sigma`), `"treatment"` fuses the treatment terms and a
+character vector fuses named coefficients.
+
+```{r fuse-models}
+gbi(gbi_weibull(Surv(time, status) ~ A * X), sim(300), list(sim(1000)),
+    treat = "A", fuse = "treatment")
+```
+
+## Cross-validated weights for these models
+
+`method = "cv"` (not the default) and its influence-function version
+`type = "if"` work for the Cox, Fine--Gray, cause-specific and parametric
+models. `gbi_brier()` supplies a Brier loss for Cox and the parametric models.
+
+```{r cv-models}
+gbi(gbi_weibull(Surv(time, status) ~ A * X), sim(300), list(sim(1000)),
+    treat = "A", method = "cv", type = "if", loss = gbi_brier(3))$eta
+```
+
+## Other losses
+
+`gbi()` needs a specification from this package because the survival-scale
+effects depend on the baseline hazard. For any other smooth likelihood, or
+for the coefficient-only workflow, `MDPL::mdpl()` with `MDPL::mdpl_custom()`
+accepts a user-written log-likelihood directly.
