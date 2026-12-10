@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Introduction to gbi: fusing a trial with observational data for survival outcomes</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Introduction to gbi: fusing a trial with
+observational data for survival outcomes</h1>
+
+
+
+<div id="the-idea" class="section level2">
+<h2>The idea</h2>
+<p>A randomised trial gives an unbiased but noisy estimate of a
+treatment effect on a time-to-event outcome. Observational cohorts are
+larger but may be confounded. <code>gbi</code> fuses them with a
+<em>generalised Bayesian</em> (loss-based) posterior. Each observational
+source <span class="math inline">\(k\)</span> enters through its loss
+<span class="math inline">\(\ell_k\)</span>, down-weighted by <span class="math inline">\(\eta_k\in[0,1]\)</span>:</p>
+<p><span class="math display">\[
+\pi(\theta \mid \text{trial}, \text{sources}) \;\propto\;
+\exp\Big\{-\ell_{E}(\theta) - \sum_k \eta_k\,\ell_k(\theta)\Big\}.
+\]</span></p>
+<p>For a parametric survival model the loss is the negative
+log-likelihood. For the Cox model it is the negative <em>partial</em>
+likelihood, and for Fine–Gray the negative weighted partial likelihood.
+These are not likelihoods, which is the reason <code>gbi</code> uses the
+robust (sandwich) covariance of each source by default: it calibrates
+the loss. The weights <span class="math inline">\(\eta_k\)</span> are
+chosen from the trial data, so an observational source that agrees with
+the trial is borrowed from, and a biased one is ignored.</p>
+<p><code>gbi</code> is a thin layer over the <code>MDPL</code> package.
+It supplies the survival models; the weight selection, the posterior and
+the options <code>method</code>, <code>target</code> and
+<code>trace</code> are those of <code>MDPL</code>.</p>
+</div>
+<div id="the-key-functions" class="section level2">
+<h2>The key functions</h2>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr>
+<th>step</th>
+<th>function</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. specify</td>
+<td><code>gbi_cox()</code>, <code>gbi_finegray()</code>,
+<code>gbi_csh()</code>, <code>gbi_weibull()</code>,
+<code>gbi_exponential()</code>, <code>gbi_aft()</code></td>
+<td>the survival model fitted to every data set</td>
+</tr>
+<tr>
+<td>2. fit</td>
+<td><code>gbi()</code></td>
+<td>fits the model to the trial and each source, chooses the weights,
+builds the fused posterior</td>
+</tr>
+<tr>
+<td>3. inspect</td>
+<td><code>print(fit)</code>, <code>fit$eta</code></td>
+<td>the selected weights, one row per source</td>
+</tr>
+<tr>
+<td>4. estimate</td>
+<td><code>gbi_coef()</code>, <code>gbi_cate()</code>,
+<code>gbi_ate()</code></td>
+<td>coefficients, conditional and average effects, with intervals</td>
+</tr>
+<tr>
+<td>5. intervals</td>
+<td><code>bootstrap_CI = TRUE</code> in <code>gbi()</code></td>
+<td>optional bootstrap of the whole procedure (see the intervals
+vignette)</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">gbi</span>(model, data_exp, data_obs, <span class="at">treat =</span> <span class="st">&quot;A&quot;</span>, <span class="at">target =</span> <span class="cn">NULL</span>,</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>    <span class="at">method =</span> <span class="fu">c</span>(<span class="st">&quot;taylor&quot;</span>, <span class="st">&quot;elpd&quot;</span>), <span class="at">pooled =</span> <span class="cn">FALSE</span>, <span class="at">robust =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>    <span class="at">bootstrap_CI =</span> <span class="cn">FALSE</span>, <span class="at">B =</span> <span class="dv">500</span>)</span></code></pre></div>
+<ul>
+<li><code>model</code>: one of the specifications above, built from a
+formula <code>Surv(time, status) ~ A * X</code>. The treatment is an
+ordinary 0/1 column named by <code>treat</code>.</li>
+<li><code>data_exp</code>, <code>data_obs</code>: the trial and a
+(named) <em>list</em> of observational data sets.</li>
+<li><code>target</code>: optional, for <code>method = &quot;taylor&quot;</code>.
+By default the weights are judged on every parameter;
+<code>target = &quot;cate&quot;</code> judges them on the treatment-effect
+parameters only.</li>
+<li><code>robust</code>: use the sandwich covariance as information
+(default).</li>
+</ul>
+</div>
+<div id="a-simulated-example" class="section level2">
+<h2>A simulated example</h2>
+<p>One trial (<span class="math inline">\(n=300\)</span>) and three
+observational sources (<span class="math inline">\(n=1000\)</span>) with
+no, mild and strong unmeasured confounding. Times are Weibull with
+administrative censoring at 6, and the log hazard ratio of treatment is
+<span class="math inline">\(-0.6 + 0.2x\)</span>.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>sim <span class="ot">&lt;-</span> <span class="cf">function</span>(n, <span class="at">bias =</span> <span class="dv">0</span>) {</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n, <span class="dv">1</span>); U <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  A <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="cf">if</span> (bias <span class="sc">==</span> <span class="dv">0</span>) <span class="fl">0.5</span> <span class="cf">else</span> <span class="fu">plogis</span>(X <span class="sc">-</span> <span class="dv">1</span> <span class="sc">+</span> bias <span class="sc">*</span> U))</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>  lp <span class="ot">&lt;-</span> <span class="sc">-</span><span class="fl">0.6</span> <span class="sc">*</span> A <span class="sc">+</span> <span class="fl">0.2</span> <span class="sc">*</span> A <span class="sc">*</span> X <span class="sc">+</span> <span class="fl">0.4</span> <span class="sc">*</span> X <span class="sc">+</span> bias <span class="sc">*</span> U</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>  T <span class="ot">&lt;-</span> (<span class="sc">-</span><span class="fu">log</span>(<span class="fu">runif</span>(n)) <span class="sc">/</span> (<span class="fl">0.15</span> <span class="sc">*</span> <span class="fu">exp</span>(lp)))<span class="sc">^</span>(<span class="dv">1</span> <span class="sc">/</span> <span class="fl">1.3</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  C <span class="ot">&lt;-</span> <span class="fu">pmin</span>(<span class="fu">rexp</span>(n, <span class="fl">0.05</span>), <span class="dv">6</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">time =</span> <span class="fu">pmin</span>(T, C), <span class="at">status =</span> <span class="fu">as.integer</span>(T <span class="sc">&lt;=</span> C), <span class="at">A =</span> A, <span class="at">X =</span> X)</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>}</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>trial <span class="ot">&lt;-</span> <span class="fu">sim</span>(<span class="dv">300</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>sources <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">clean =</span> <span class="fu">sim</span>(<span class="dv">1000</span>, <span class="dv">0</span>), <span class="at">mild =</span> <span class="fu">sim</span>(<span class="dv">1000</span>, <span class="fl">0.5</span>), <span class="at">strong =</span> <span class="fu">sim</span>(<span class="dv">1000</span>, <span class="dv">2</span>))</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="fu">head</span>(trial, <span class="dv">3</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt;        time status A         X</span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; 1 6.0000000      0 0 0.3735462</span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; 2 0.8439351      1 1 1.1836433</span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; 3 6.0000000      0 1 0.1643714</span></span></code></pre></div>
+</div>
+<div id="fit" class="section level2">
+<h2>Fit</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">gbi</span>(<span class="fu">gbi_cox</span>(<span class="fu">Surv</span>(time, status) <span class="sc">~</span> A <span class="sc">*</span> X), trial, sources, <span class="at">treat =</span> <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>fit</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="co">#&gt; gbi fit (Cox PH: Surv(time, status) ~ A * X)</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="co">#&gt; 3 observational source(s); weights chosen by taylor; scored on all parameters; robust information</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="co">#&gt; Covariance of the fused estimate: sandwich (sampling variance)</span></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co">#&gt; Borrowing weights eta (t2 is the default; t1 is more conservative):</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt;           t1    t2</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; clean  0.158 1.000</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; mild   0.000 0.000</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; strong 0.043 0.261</span></span></code></pre></div>
+<p><code>fit$eta</code> has one row per source and one column per trace
+multiplier. <strong><code>t2</code> (leave-one-out) is the
+default</strong> in every function below; <code>t1</code>, the more
+conservative Jensen bound, is available with
+<code>trace = &quot;t1&quot;</code>.</p>
+</div>
+<div id="hazard-ratios" class="section level2">
+<h2>Hazard ratios</h2>
+<p><code>gbi_coef()</code> returns the fused coefficients (by default
+the treatment terms), and <code>exponentiate = TRUE</code> turns them
+into hazard ratios. <code>gbi_cate()</code> with the default
+<code>estimand = &quot;ratio&quot;</code> gives the hazard ratio of treatment at
+each row of <code>newdata</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">gbi_coef</span>(fit, <span class="at">exponentiate =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="co">#&gt;   term  estimate     lower    upper</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; 1    A 0.7385693 0.6225352 0.876231</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt; 2  A:X 1.1484997 1.0286879 1.282266</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>nd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">X =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>))</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="fu">cbind</span>(nd, <span class="at">truth =</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="fl">0.6</span> <span class="sc">+</span> <span class="fl">0.2</span> <span class="sc">*</span> nd<span class="sc">$</span>X), <span class="fu">gbi_cate</span>(fit, nd)[, <span class="sc">-</span><span class="dv">1</span>])</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt;   X     truth  estimate     lower     upper</span></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="co">#&gt; 1 0 0.5488116 0.7385693 0.6225352 0.8762310</span></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="co">#&gt; 2 1 0.6703200 0.8482467 0.7570835 0.9503872</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="co">#&gt; 3 2 0.8187308 0.9742111 0.8430242 1.1258126</span></span></code></pre></div>
+</div>
+<div id="survival-scale-effects" class="section level2">
+<h2>Survival-scale effects</h2>
+<p>The hazard ratio is a conditional quantity and does not depend on the
+baseline hazard. Effects on the survival, restricted-mean or
+cumulative-incidence scale do. <code>gbi_cate()</code> and
+<code>gbi_ate()</code> take an <code>estimand</code> and a
+<code>time</code>:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr>
+<th><code>estimand</code></th>
+<th>meaning</th>
+<th>models</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&quot;ratio&quot;</code>, <code>&quot;logratio&quot;</code></td>
+<td>hazard (or time) ratio</td>
+<td>all</td>
+</tr>
+<tr>
+<td><code>&quot;survival&quot;</code></td>
+<td>difference in survival probability at <code>time</code></td>
+<td>Cox, parametric</td>
+</tr>
+<tr>
+<td><code>&quot;rmst&quot;</code></td>
+<td>difference in restricted mean survival time up to
+<code>time</code></td>
+<td>Cox, parametric</td>
+</tr>
+<tr>
+<td><code>&quot;cif&quot;</code></td>
+<td>difference in cumulative incidence at <code>time</code></td>
+<td>Fine–Gray, cause-specific</td>
+</tr>
+</tbody>
+</table>
+<p>The Cox model has no baseline hazard in its parameters. The Breslow
+baseline is re-estimated from the <strong>trial</strong> at each
+coefficient value, so the fused coefficients are combined with the
+trial’s baseline.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">gbi_cate</span>(fit, nd, <span class="st">&quot;survival&quot;</span>, <span class="at">time =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">4</span>))</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="co">#&gt;   X time    estimate         se       lower      upper</span></span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; 1 0    2 0.068856418 0.01867401  0.03144750 0.10398997</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; 2 1    2 0.048720561 0.01622737  0.01592313 0.08080090</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; 3 2    2 0.009210567 0.02562433 -0.03945825 0.06077883</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt; 4 0    4 0.105299523 0.03014354  0.04703389 0.16302068</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; 5 1    4 0.060258975 0.02058910  0.02234755 0.10256225</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; 6 2    4 0.008194741 0.02185975 -0.03469852 0.05167504</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="fu">gbi_ate</span>(fit, <span class="st">&quot;rmst&quot;</span>, <span class="at">time =</span> <span class="dv">4</span>)</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;   time  estimate         se      lower     upper</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt; 1    4 0.1388906 0.05563392 0.02743608 0.2433609</span></span></code></pre></div>
+<p><code>gbi_ate()</code> standardises over the covariates of the trial
+(or any data frame passed as <code>data</code>). The trial-only fit is
+stored as <code>fit$rct</code>, and <code>gbi_ate()</code> on the
+trial-only coefficients is a quick comparison:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>tt <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fl">0.5</span>, <span class="dv">5</span>, <span class="at">by =</span> <span class="fl">0.5</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>a <span class="ot">&lt;-</span> <span class="fu">gbi_ate</span>(fit, <span class="st">&quot;survival&quot;</span>, <span class="at">time =</span> tt)</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">plot</span>(a<span class="sc">$</span>time, a<span class="sc">$</span>estimate, <span class="at">type =</span> <span class="st">&quot;n&quot;</span>, <span class="at">ylim =</span> <span class="fu">range</span>(a<span class="sc">$</span>lower, a<span class="sc">$</span>upper, <span class="dv">0</span>),</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">&quot;time&quot;</span>, <span class="at">ylab =</span> <span class="st">&quot;difference in survival&quot;</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="fu">polygon</span>(<span class="fu">c</span>(a<span class="sc">$</span>time, <span class="fu">rev</span>(a<span class="sc">$</span>time)), <span class="fu">c</span>(a<span class="sc">$</span>lower, <span class="fu">rev</span>(a<span class="sc">$</span>upper)), <span class="at">col =</span> <span class="st">&quot;#0072B240&quot;</span>, <span class="at">border =</span> <span class="cn">NA</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="fu">lines</span>(a<span class="sc">$</span>time, a<span class="sc">$</span>estimate, <span class="at">col =</span> <span class="st">&quot;#0072B2&quot;</span>, <span class="at">lwd =</span> <span class="dv">2</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h =</span> <span class="dv">0</span>, <span class="at">lty =</span> <span class="dv">3</span>)</span></code></pre></div>
+<p><img role="img" src="data:image/png;base64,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Pvlk3bp127Ztk3qujiKo6C5OnTolCMJrr73WavvEiRMJajs8PDz2799vXWTqwoULsbGxmzZt+o//+A+p54J7+uyzzxYtWvTGG29cuHBh0KBBe/funThxotRDdZSs5UcjAACga7goCQAAERBUAABEQFABABABQQUAQAQEFQAAERBUAABEQFABABABQQUAQAQEFQAAERBUAABEQFABABABQQUAQAQEFQAAERBUAABEQFABABABQQUAQAQEFQAAERBUAABEQFABABABQQUAQAQEFQAAERBUAABEQFABABABQQUAQAQEFQAAERBUwPX8+OOPeXl51sd+fn7r16+Xdh4AgiAopB4AQKdlZWXV1tbu2rVLEITU1NTIyEipJwJAUAEX9+GHH0o9AgBB4JQv4HJGjx69efPm3bt3y2SyK1euaDSa5lO+ERERb731VkJCgo+PT3R09Jo1a0pLSydPnqzRaKKiolqmd+PGjbfffruvr++gQYP+8pe/SPRbAdwKQQVczN69e9PS0iZOnHjx4kV/f/9WexcuXDhhwoQDBw6MHDnyySefHDly5Pjx4/fu3XvLLbc89thjtbW1giCsWrVq9uzZKSkpf/3rX5OTk2fNmrVmzRopfiuAW+GUL+BitFqtWq02mUyhoaHX750yZcrSpUutv2zr1q1paWkZGRmCICxcuDA1NbWwsDAqKmrp0qUvvfTSH/7wB0EQJk2aVFdX9+qrr86dO9fBvxHAzfAOFXArI0aMsD7o16+fIAh33HFHy6cmk+n48eMVFRXjx4+vuGbMmDHFxcV6vV6qmQH3wDtUwK14eHi0fOrp6dnqFxQWFgqCMHr06Fbbi4qKrNEF0DUEFehegoODBUG4fPmy9QEAsXDKF+hebrvtNpVKlZ2d3bzlxRdfTE5OlnAkwD3wDhVwPUql8tSpU99///3QoUM7+9rg4OCMjIy5c+eWlpYOHz48JyfnjTfeeOutt+wxJ9CtEFTA9cyYMeOLL75ISkoqLi7uwstfffXV4ODg999//5VXXomMjFyzZs0TTzwh+pBAdyOzWCxSzwAAgMvjM1QAAERAUAEAEAFBBQBABAQVAAAREFQAAERAUAEAEAFBBQBABAQVAAAREFQAAERAUAEAEAFBBQBABAQVAAAREFQAAERAUAEAEAFBBQBABAQVAAAREFQAAERAUAEAEAFBBQBABAQVAAAREFQAAERAUAEAEAFBBQBABAQVAAAR/D9Gr/4L1wXyHgAAAABJRU5ErkJggg==" /><!-- --></p>
+<p>Times beyond the longest trial follow-up are extrapolated with a flat
+baseline hazard and give a warning.</p>
+</div>
+<div id="where-to-go-next" class="section level2">
+<h2>Where to go next</h2>
+<ul>
+<li><strong>Weights</strong> (<code>vignette(&quot;gbi-weights&quot;)</code>): how
+the weights are chosen, several sources, <code>target</code>,
+<code>fuse</code>, and the Taylor, ELPD and cross-validation
+methods.</li>
+<li><strong>Intervals</strong> (<code>vignette(&quot;gbi-intervals&quot;)</code>):
+posterior and bootstrap intervals, and the covariance of the fused
+estimate.</li>
+<li><strong>Conditional effects</strong>
+(<code>vignette(&quot;gbi-cate&quot;)</code>): hazard ratios and survival
+differences as a function of a covariate, against the trial alone and
+pooling.</li>
+<li><strong>Models</strong> (<code>vignette(&quot;gbi-models&quot;)</code>):
+competing risks, parametric models and sources modelled differently from
+the trial.</li>
+<li><strong>Arbitrary likelihoods and estimators</strong>
+(<code>vignette(&quot;gbi-estimators&quot;)</code>): mixed likelihoods, restricted
+mean survival time, IPTW and AIPW estimators, published summaries, and
+how to supply your own; <code>?gbi_models</code> lists the built-in
+blocks.</li>
+</ul>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

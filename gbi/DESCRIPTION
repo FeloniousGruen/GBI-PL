@@ -1,0 +1,25 @@
+Package: gbi
+Title: Generalised Bayesian Inference for Fusing Trial and Observational Survival Data
+Version: 0.0.1
+Authors@R: 
+    c(person("Xi", "Lin", , "xi.lin@stats.ox.ac.uk", role = c("aut", "cre")),
+      person("Robin", "Evans", , "evans@stats.ox.ac.uk", role = "aut"))
+Description: Survival front end to the 'MDPL' power-likelihood machinery.
+    A randomised trial is combined with one or several observational data
+    sources through a generalised (loss-based) posterior in which each source
+    enters with a weight chosen from the trial. Supported losses are the Cox
+    partial likelihood, the Fine-Gray weighted partial likelihood, cause-specific
+    Cox models and parametric Weibull, exponential and accelerated failure time
+    likelihoods. Effects are reported as hazard ratios, survival differences,
+    restricted mean survival time differences and cumulative incidence
+    differences, with bootstrap intervals that re-estimate the weights and the
+    baseline hazard.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Depends: R (>= 4.0.0)
+Imports: MDPL, survival, stats, graphics, numDeriv
+Suggests: cmprsk, knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
